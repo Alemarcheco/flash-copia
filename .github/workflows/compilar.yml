@@ -34,7 +34,7 @@ jobs:
           --paths app app/flash_copia.py
 
       - name: Abrir el programa copiando y sacar capturas
-        shell: pwsh
+        shell: powershell
         continue-on-error: true
         run: |
           New-Item -ItemType Directory -Force salida, prueba-origen, prueba-destino | Out-Null
