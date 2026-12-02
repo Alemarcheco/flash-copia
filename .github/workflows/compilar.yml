@@ -28,7 +28,7 @@ jobs:
         run: >
           pyinstaller --noconfirm --clean --onedir --windowed
           --name FlashCopia --icon app/icono.ico
-          --add-data "app/icono.ico;." --add-data "app/icono.png;."
+          --add-data "app/icono.ico;." --add-data "app/icono.png;." --add-data "app/iconos;iconos"
           --collect-all tkinterdnd2 --collect-all sv_ttk
           --hidden-import pystray._win32 --hidden-import win32com.client --hidden-import pythoncom
           --paths app app/flash_copia.py
