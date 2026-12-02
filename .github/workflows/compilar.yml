@@ -28,18 +28,21 @@ jobs:
         run: >
           pyinstaller --noconfirm --clean --onedir --windowed
           --name FlashCopia --icon app/icono.ico
-          --add-data "app/icono.ico;." --add-data "app/icono.png;." --add-data "app/iconos;iconos"
+          --add-data "app/icono.ico;." --add-data "app/icono.png;." --add-data "app/iconos;iconos" --add-data "app/fuentes;fuentes"
           --collect-all tkinterdnd2 --collect-all sv_ttk
           --hidden-import pystray._win32 --hidden-import win32com.client --hidden-import pythoncom
           --paths app app/flash_copia.py
 
-      - name: Abrir el programa y sacar una captura
+      - name: Abrir el programa copiando y sacar capturas
         shell: pwsh
         continue-on-error: true
         run: |
-          New-Item -ItemType Directory -Force salida | Out-Null
-          $p = Start-Process dist/FlashCopia/FlashCopia.exe -PassThru
-          Start-Sleep 10
+          New-Item -ItemType Directory -Force salida, prueba-origen, prueba-destino | Out-Null
+          fsutil file createnew prueba-origen\pelicula-de-prueba.mkv 4000000000 | Out-Null
+          1..20 | ForEach-Object { fsutil file createnew "prueba-origen\foto-$_.jpg" 3000000 | Out-Null }
+          Set-Clipboard -Path (Resolve-Path prueba-origen\*)
+          $p = Start-Process dist/FlashCopia/FlashCopia.exe -ArgumentList "--pegar", (Resolve-Path prueba-destino) -PassThru
+          Start-Sleep 7
           if ($p.HasExited) { throw "El programa se cerró solo (código $($p.ExitCode))" }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -47,6 +50,7 @@ jobs:
           $g = [System.Drawing.Graphics]::FromImage($bmp)
           $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
           $bmp.Save("salida/captura-windows.png")
+          Get-ChildItem -Recurse prueba-destino | Select-Object -First 5 | Format-Table Name, Length
           Stop-Process $p -Force
 
       - name: Crear instalador
@@ -81,3 +85,4 @@ jobs:
           files: |
             salida/FlashCopia-Instalador.exe
             salida/FlashCopia-portable.zip
+            salida/captura-windows.png

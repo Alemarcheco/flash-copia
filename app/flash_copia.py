@@ -530,8 +530,12 @@ class App:
             elif "clam" in s.theme_names():
                 s.theme_use("clam")
         from tkinter import font
+        base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        sistema.cargar_fuentes(os.path.join(base, "fuentes"))
         familias = set(font.families())
-        if "Segoe UI Variable Text" in familias:
+        if "Nunito" in familias:
+            familia = titulo = "Nunito"          # letra elegida por el usuario
+        elif "Segoe UI Variable Text" in familias:
             familia, titulo = "Segoe UI Variable Text", "Segoe UI Variable Display"
         elif sistema.ES_WINDOWS:
             familia = titulo = "Segoe UI"

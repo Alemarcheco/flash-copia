@@ -507,3 +507,16 @@ def reiniciar_explorador():
     if ES_WINDOWS:
         subprocess.run(["taskkill", "/f", "/im", "explorer.exe"], creationflags=0x08000000)
         subprocess.Popen(["explorer.exe"])
+
+
+def cargar_fuentes(carpeta):
+    """Carga las letras incluidas (Nunito) solo para este programa, sin instalarlas en Windows."""
+    if not ES_WINDOWS or not os.path.isdir(carpeta):
+        return
+    import ctypes
+    for nombre in os.listdir(carpeta):
+        if nombre.lower().endswith((".ttf", ".otf")):
+            try:
+                ctypes.windll.gdi32.AddFontResourceExW(ctypes.c_wchar_p(os.path.join(carpeta, nombre)), 0x10, 0)
+            except Exception:
+                pass
