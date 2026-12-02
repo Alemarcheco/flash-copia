@@ -10,6 +10,10 @@ CÓMO SE USA
 3. Clic derecho en archivos > «Mostrar más opciones» > «Enviar a» > «Flash Copia (copiar a…)».
 4. Arrastrando archivos a la ventana de Flash Copia, o con «Añadir archivos».
 
+La ventana se abre pequeña, como la de copiar de Windows (con la gráfica de
+velocidad). Pulsa «Más detalles» o maximízala para ver la cola completa.
+Si la minimizas o la cierras, se esconde junto al reloj y sigue copiando.
+
 Flash Copia se queda junto al reloj (bandeja). El icono muestra una barrita con
 el progreso. Doble clic para ver la ventana; clic derecho para pausar o salir.
 
@@ -41,6 +45,10 @@ AVISOS
   formato, no del programa). Flash Copia te lo dice; formatea la memoria como exFAT.
 - Arrastrar archivos entre ventanas del Explorador y el «Pegar» del clic derecho
   normal siguen usando el copiador de Windows. Usa Ctrl+V o «Pegar con Flash Copia».
+- Windows 11 esconde «Pegar con Flash Copia» dentro de «Mostrar más opciones».
+  En Opciones puedes marcar «ver Pegar con Flash Copia directamente»: Windows
+  vuelve a mostrar el clic derecho completo de siempre (se puede desmarcar).
+- Tema claro u oscuro: sigue al de Windows (se puede cambiar en Opciones).
 - Para que Ctrl+V use Flash Copia, el programa tiene que estar abierto (o en la
   bandeja). El instalador lo pone a arrancar con Windows.
 - Se puede desactivar en el menú del icono: «Usar Flash Copia al pegar (Ctrl+V)».

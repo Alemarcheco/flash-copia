@@ -435,3 +435,75 @@ class GanchoPegar:
             arreglo[i].type = 1
             arreglo[i].ki = KEYBDINPUT(vk, 0, flags, 0, self.MAGIA)
         ctypes.windll.user32.SendInput(len(teclas), arreglo, ctypes.sizeof(INPUT))
+
+
+# ------------------------------------------------------------ aspecto de Windows 11
+
+def windows_en_oscuro():
+    if not ES_WINDOWS:
+        return os.environ.get("FLASH_COPIA_OSCURO") == "1"
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0
+    except OSError:
+        return False
+
+
+def barra_titulo(ventana, oscuro, color_fondo=None):
+    """Barra de título oscura/clara, esquinas redondeadas y del mismo color que la ventana (Windows 11)."""
+    if not ES_WINDOWS:
+        return
+    import ctypes
+    try:
+        ventana.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(ventana.winfo_id()) or ventana.winfo_id()
+        dwm = ctypes.windll.dwmapi
+
+        def poner(atributo, valor):
+            v = ctypes.c_int(valor)
+            dwm.DwmSetWindowAttribute(hwnd, atributo, ctypes.byref(v), ctypes.sizeof(v))
+        poner(20, 1 if oscuro else 0)          # DWMWA_USE_IMMERSIVE_DARK_MODE
+        poner(33, 2)                           # DWMWA_WINDOW_CORNER_PREFERENCE = redondeadas
+        if color_fondo and color_fondo.startswith("#") and len(color_fondo) == 7:
+            r, g, b = int(color_fondo[1:3], 16), int(color_fondo[3:5], 16), int(color_fondo[5:7], 16)
+            poner(35, (b << 16) | (g << 8) | r)  # DWMWA_CAPTION_COLOR
+    except Exception:
+        pass
+
+
+_MENU_CLASICO = r"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}"
+
+
+def menu_clasico_activo():
+    if not ES_WINDOWS:
+        return False
+    import winreg
+    try:
+        winreg.OpenKey(winreg.HKEY_CURRENT_USER, _MENU_CLASICO + r"\InprocServer32").Close()
+        return True
+    except OSError:
+        return False
+
+
+def poner_menu_clasico(poner=True):
+    """Windows 11: muestra el clic derecho completo (con «Pegar con Flash Copia») sin «Mostrar más opciones»."""
+    if not ES_WINDOWS:
+        return
+    import winreg
+    if poner:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _MENU_CLASICO + r"\InprocServer32") as k:
+            winreg.SetValueEx(k, "", 0, winreg.REG_SZ, "")
+    else:
+        for sub in (_MENU_CLASICO + r"\InprocServer32", _MENU_CLASICO):
+            try:
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, sub)
+            except OSError:
+                pass
+
+
+def reiniciar_explorador():
+    if ES_WINDOWS:
+        subprocess.run(["taskkill", "/f", "/im", "explorer.exe"], creationflags=0x08000000)
+        subprocess.Popen(["explorer.exe"])

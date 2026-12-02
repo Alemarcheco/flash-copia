@@ -1,0 +1,2 @@
+Iconos: Fluent UI System Icons (c) Microsoft Corporation, licencia MIT.
+https://github.com/microsoft/fluentui-system-icons

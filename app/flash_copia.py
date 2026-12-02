@@ -50,15 +50,66 @@ AL_TERMINAR = [
     ("apagar", "Apagar el PC"),
 ]
 
-COLORES = {
-    HECHO: "#107c10",
-    ERROR: "#c42b1c",
-    SIN_ESPACIO: "#b35900",
-    OMITIDO: "#6e6e6e",
-    CANCELADO: "#8a8a8a",
-    COPIANDO: "#0058b0",
-    PENDIENTE: "#1b1b1b",
+_ESTADOS_CLARO = {
+    HECHO: "#0f7b0f", ERROR: "#c42b1c", SIN_ESPACIO: "#9d5d00", OMITIDO: "#6e6e6e",
+    CANCELADO: "#8a8a8a", COPIANDO: "#005fb8", PENDIENTE: "#1b1b1b",
 }
+_ESTADOS_OSCURO = {
+    HECHO: "#6ccb5f", ERROR: "#ff99a4", SIN_ESPACIO: "#fce100", OMITIDO: "#a0a0a0",
+    CANCELADO: "#8a8a8a", COPIANDO: "#60cdff", PENDIENTE: "#ffffff",
+}
+TEMA_CLARO = dict(fondo="#fafafa", texto="#1b1b1b", suave="#616161", borde="#e0e0e0", campo="#ffffff",
+                  acento="#005fb8", grafica_fondo="#ffffff", grafica_progreso="#dff6dd", grafica_area="#a7dba7",
+                  grafica_linea="#0f7b0f", aviso_fondo="#fff4ce", aviso_borde="#f0d78a", aviso_texto="#3d2c00",
+                  aviso_icono="#9d5d00", fila_copiando="#e5f1fb", estados=_ESTADOS_CLARO)
+TEMA_OSCURO = dict(fondo="#1c1c1c", texto="#ffffff", suave="#b5b5b5", borde="#3d3d3d", campo="#2b2b2b",
+                   acento="#60cdff", grafica_fondo="#262626", grafica_progreso="#1d3a1f", grafica_area="#2f6b31",
+                   grafica_linea="#6ccb5f", aviso_fondo="#433519", aviso_borde="#5e4b20", aviso_texto="#ffffff",
+                   aviso_icono="#fce100", fila_copiando="#1f3a4d", estados=_ESTADOS_OSCURO)
+COLORES = _ESTADOS_CLARO
+_TEMA = {"oscuro": False, "fondo": "#fafafa"}
+
+
+def aplicar_barra(ventana):
+    """Barra de título del color del tema (Windows 11)."""
+    try:
+        ventana.after(10, lambda: sistema.barra_titulo(ventana, _TEMA["oscuro"], _TEMA["fondo"]))
+    except tk.TclError:
+        pass
+
+
+class Pista:
+    """Texto de ayuda al dejar el ratón encima (tooltip)."""
+
+    def __init__(self, widget, texto):
+        self.widget, self.texto, self.ventana, self._id = widget, texto, None, None
+        widget.bind("<Enter>", self._programar, add=True)
+        widget.bind("<Leave>", self._ocultar, add=True)
+        widget.bind("<ButtonPress>", self._ocultar, add=True)
+
+    def _programar(self, _e=None):
+        self._id = self.widget.after(600, self._mostrar)
+
+    def _mostrar(self):
+        if self.ventana:
+            return
+        x = self.widget.winfo_rootx() + 8
+        y = self.widget.winfo_rooty() + self.widget.winfo_height() + 6
+        self.ventana = tw = tk.Toplevel(self.widget)
+        tw.wm_overrideredirect(True)
+        tw.wm_geometry("+%d+%d" % (x, y))
+        oscuro = _TEMA["oscuro"]
+        tk.Label(tw, text=self.texto, justify="left", wraplength=320, padx=8, pady=5,
+                 bg="#2b2b2b" if oscuro else "#ffffff", fg="#ffffff" if oscuro else "#1b1b1b",
+                 highlightthickness=1, highlightbackground="#454545" if oscuro else "#d0d0d0").pack()
+
+    def _ocultar(self, _e=None):
+        if self._id:
+            self.widget.after_cancel(self._id)
+            self._id = None
+        if self.ventana:
+            self.ventana.destroy()
+            self.ventana = None
 
 
 def texto_de(lista, clave):
@@ -91,7 +142,8 @@ def cargar_config():
         "geometria": "1060x680",
         "bandeja": True,              # minimizar/cerrar deja Flash Copia junto al reloj
         "reemplazar_pegar": True,     # Flash Copia se encarga del Ctrl+V del Explorador
-        "compacta": False,
+        "compacta": True,
+        "tema": "auto",
     }
     try:
         with open(ruta_config(), encoding="utf-8") as f:
@@ -166,6 +218,7 @@ class Dialogo(tk.Toplevel):
         y = padre.winfo_rooty() + max(0, (padre.winfo_height() - self.winfo_reqheight()) // 3)
         self.geometry("+%d+%d" % (x, y))
         self.deiconify()
+        aplicar_barra(self)
         self.grab_set()
         (primero or self).focus_set()
         if primero:
@@ -243,6 +296,7 @@ class NuevaTarea(tk.Toplevel):
         self.geometry("+%d+%d" % (r.winfo_rootx() + max(0, (r.winfo_width() - self.winfo_reqwidth()) // 2),
                                   r.winfo_rooty() + 80))
         self.deiconify()
+        aplicar_barra(self)
         self.grab_set()
         ok.focus_set()
 
@@ -338,14 +392,25 @@ class Opciones(tk.Toplevel):
                         variable=self.bandeja).grid(row=11, column=0, columnspan=2, sticky="w", pady=2)
         ttk.Checkbutton(m, text="Iniciar con Windows (escondido en la bandeja)",
                         variable=self.inicio).grid(row=12, column=0, columnspan=2, sticky="w", pady=2)
+        self.tema = tk.StringVar(value={"auto": "Como Windows", "claro": "Claro", "oscuro": "Oscuro"}[app.config.get("tema", "auto")])
+        ttk.Label(m, text="Tema:").grid(row=15, column=0, sticky="w", pady=(8, 0))
+        ft = ttk.Frame(m)
+        ft.grid(row=15, column=1, sticky="w", pady=(8, 0))
+        ttk.Combobox(ft, textvariable=self.tema, values=["Como Windows", "Claro", "Oscuro"], state="readonly",
+                     width=16).pack(side="left")
+        ttk.Label(ft, text="  (se aplica al volver a abrir)", style="Suave.TLabel").pack(side="left")
         if sistema.ES_WINDOWS:
+            self.clasico = tk.BooleanVar(value=sistema.menu_clasico_activo())
+            ttk.Checkbutton(m, text="Windows 11: ver «Pegar con Flash Copia» directamente al hacer clic derecho\n"
+                                    "(muestra el menú completo, sin tener que pulsar «Mostrar más opciones»)",
+                            variable=self.clasico).grid(row=16, column=0, columnspan=2, sticky="w", pady=(8, 0))
             self.menu_txt = tk.StringVar()
             ttk.Label(m, text="Clic derecho:").grid(row=13, column=0, sticky="w", pady=(8, 0))
             ttk.Button(m, textvariable=self.menu_txt, command=self._menu).grid(row=13, column=1, sticky="w", pady=(8, 0))
             self._poner_menu_txt()
 
         b = ttk.Frame(m)
-        b.grid(row=14, column=0, columnspan=2, sticky="e", pady=(18, 0))
+        b.grid(row=17, column=0, columnspan=2, sticky="e", pady=(18, 0))
         ttk.Button(b, text="Guardar", style="Accent.TButton", command=self._guardar).pack(side="left")
         ttk.Button(b, text="Cancelar", command=self.destroy).pack(side="left", padx=(6, 0))
         self.bind("<Escape>", lambda _e: self.destroy())
@@ -354,6 +419,7 @@ class Opciones(tk.Toplevel):
         self.geometry("+%d+%d" % (r.winfo_rootx() + max(0, (r.winfo_width() - self.winfo_reqwidth()) // 2),
                                   r.winfo_rooty() + 60))
         self.deiconify()
+        aplicar_barra(self)
         self.grab_set()
 
     def _poner_menu_txt(self):
@@ -381,6 +447,12 @@ class Opciones(tk.Toplevel):
         self.app.motor.recordar.clear()
         self.app.config["guardar_cola"] = self.guardar.get()
         self.app.config["reemplazar_pegar"] = self.reemplazar.get()
+        self.app.config["tema"] = {"Como Windows": "auto", "Claro": "claro", "Oscuro": "oscuro"}[self.tema.get()]
+        if sistema.ES_WINDOWS and self.clasico.get() != sistema.menu_clasico_activo():
+            sistema.poner_menu_clasico(self.clasico.get())
+            if messagebox.askyesno(NOMBRE, "Para ver el cambio en el clic derecho hay que reiniciar el Explorador "
+                                           "(la barra de tareas parpadeará un segundo). ¿Lo reinicio ahora?", parent=self):
+                sistema.reiniciar_explorador()
         self.app.config["bandeja"] = self.bandeja.get()
         if self.inicio.get() != sistema.inicio_con_windows():
             sistema.poner_inicio_con_windows(self.inicio.get())
@@ -413,9 +485,9 @@ class App:
         self.motor.al_terminar = self._al_terminar_cola
 
         root.title(NOMBRE)
-        root.geometry(self.config.get("geometria", "1060x680"))
-        root.minsize(820, 520)
+        root.minsize(560, 10)
         self._estilos()
+        _TEMA["oscuro"], _TEMA["fondo"] = self.oscuro, self.fondo
         self._construir()
         self._icono()
         root.protocol("WM_DELETE_WINDOW", self.cerrar)
@@ -429,8 +501,9 @@ class App:
         if "--bandeja" in argumentos and self.bandeja.disponible:
             root.withdraw()
         argumentos = [a for a in argumentos if a != "--bandeja"]
-        if self.config.get("compacta"):
-            self.root.after(50, lambda: self.compacta(True))
+        # empieza pequeña, como la ventana de copiar de Windows
+        self._compacta = not self.config.get("compacta", True)
+        self.compacta(not self._compacta)
 
         sistema.escuchar(lambda args: self._entrantes.put(("args", args)))
         self.root.after(250, self._refrescar)
@@ -438,37 +511,98 @@ class App:
         self.root.after(400, lambda: self._al_abrir(argumentos))
 
     # ------------------------------------------------------------------ aspecto
+    def _tema_oscuro(self):
+        tema = self.config.get("tema", "auto")
+        if tema == "auto":
+            return sistema.windows_en_oscuro()
+        return tema == "oscuro"
+
     def _estilos(self):
         s = ttk.Style()
+        self.oscuro = self._tema_oscuro()
+        self.c = TEMA_OSCURO if self.oscuro else TEMA_CLARO
         try:
             import sv_ttk            # aspecto de Windows 11
-            sv_ttk.set_theme("light")
+            sv_ttk.set_theme("dark" if self.oscuro else "light")
         except Exception:
             if "vista" in s.theme_names():
                 s.theme_use("vista")
             elif "clam" in s.theme_names():
                 s.theme_use("clam")
-        familia = "Segoe UI" if sistema.ES_WINDOWS else os.environ.get("COPIADOR_FUENTE", "DejaVu Sans")
         from tkinter import font
+        familias = set(font.families())
+        if "Segoe UI Variable Text" in familias:
+            familia, titulo = "Segoe UI Variable Text", "Segoe UI Variable Display"
+        elif sistema.ES_WINDOWS:
+            familia = titulo = "Segoe UI"
+        else:
+            familia = titulo = os.environ.get("FLASH_COPIA_FUENTE", "DejaVu Sans")
+        self.familia = familia
+        self.familia_titulo = titulo
         for nombre in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont", "SunValleyBodyFont",
                        "SunValleyCaptionFont", "SunValleyBodyStrongFont"):
             try:
-                font.nametofont(nombre).configure(family=familia, size=10 if sistema.ES_WINDOWS else 9)
+                font.nametofont(nombre).configure(family=familia, size=10)
             except tk.TclError:
                 pass
-        fondo = s.lookup("TFrame", "background") or "#f3f3f3"
+        self._iconos = {}
+        self._configurar_estilos()
+
+    def _configurar_estilos(self):
+        s = ttk.Style()
+        familia, titulo = self.familia, self.familia_titulo
+        fondo = s.lookup("TFrame", "background") or self.c["fondo"]
         self.fondo = fondo
         self.root.configure(bg=fondo)
-        s.configure("Treeview", rowheight=26)
-        s.configure("Titulo.TLabel", font=(familia, 12, "bold"))
+        suave = self.c["suave"]
+        s.configure("Treeview", rowheight=30)
+        s.configure("Titulo.TLabel", font=(titulo, 15, "bold"))
+        s.configure("Porcentaje.TLabel", font=(titulo, 11), foreground=suave)
         s.configure("Grande.TLabel", font=(familia, 11))
         s.configure("Pregunta.TLabel", font=(familia, 11))
-        s.configure("Cabecera.TLabel", font=(familia, 10 if sistema.ES_WINDOWS else 9, "bold"))
-        s.configure("Suave.TLabel", foreground="#5f5f5f")
-        s.configure("Accent.TButton", font=(familia, 10 if sistema.ES_WINDOWS else 9, "bold"))
-        s.configure("Forzar.TCheckbutton", font=(familia, 10 if sistema.ES_WINDOWS else 9, "bold"))
-        s.configure("Total.Horizontal.TProgressbar", thickness=18)
-        s.configure("Actual.Horizontal.TProgressbar", thickness=10)
+        s.configure("Cabecera.TLabel", font=(familia, 10, "bold"))
+        s.configure("Suave.TLabel", foreground=suave)
+        s.configure("Dato.TLabel", foreground=suave)
+        s.configure("Valor.TLabel", font=(familia, 10))
+        s.configure("Total.Horizontal.TProgressbar", thickness=8)
+        s.configure("Actual.Horizontal.TProgressbar", thickness=4)
+
+    def icono(self, nombre, color=None, tam=16):
+        """Iconos Fluent (Microsoft, MIT) pintados del color del tema."""
+        color = color or self.c["texto"]
+        clave = (nombre, color, tam)
+        if clave in self._iconos:
+            return self._iconos[clave]
+        img = None
+        try:
+            from PIL import Image
+            import base64
+            import io
+            base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+            ruta = os.path.join(base, "iconos", nombre + ".png")
+            escala = max(1.0, self.root.winfo_fpixels("1i") / 96.0)
+            lado = int(round(tam * escala))
+            mascara = Image.open(ruta).convert("RGBA").split()[3].resize((lado, lado), Image.LANCZOS)
+            pintado = Image.new("RGBA", (lado, lado), color)
+            pintado.putalpha(mascara)
+            b = io.BytesIO()
+            pintado.save(b, "PNG")
+            img = tk.PhotoImage(data=base64.b64encode(b.getvalue()).decode("ascii"))
+        except Exception:
+            img = None
+        self._iconos[clave] = img
+        return img
+
+    def _boton(self, padre, texto, icono=None, comando=None, estilo="TButton", pista=None, color=None, **kw):
+        img = self.icono(icono, color) if icono else None
+        b = ttk.Button(padre, text=texto, command=comando, style=estilo,
+                       image=img if img else "", compound="left" if (img and texto) else ("image" if img else "none"),
+                       **kw)
+        if img and texto:
+            b.configure(text=" " + texto)
+        if pista:
+            Pista(b, pista)
+        return b
 
     def _icono(self):
         base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -485,51 +619,114 @@ class App:
 
     def _construir(self):
         r = self.root
-        # --- barra superior
-        barra = ttk.Frame(r, padding=(12, 10, 12, 6))
-        barra.pack(fill="x")
-        self.barra_sup = barra
-        ttk.Button(barra, text="+  Añadir archivos…", command=self.añadir_archivos).pack(side="left")
-        ttk.Button(barra, text="+  Añadir carpeta…", command=self.añadir_carpeta).pack(side="left", padx=(6, 0))
-        ttk.Button(barra, text="Pegar lo copiado  (Ctrl+V)", command=self.pegar).pack(side="left", padx=(6, 0))
-        ttk.Button(barra, text="Opciones…", command=lambda: Opciones(self)).pack(side="right")
-        self.aviso_analisis = ttk.Label(barra, text="", style="Suave.TLabel")
-        self.aviso_analisis.pack(side="left", padx=12)
+        c = self.c
 
-        # --- aviso de espacio
-        self.banner = tk.Frame(r, bg="#ffeeb5", highlightbackground="#d9a400", highlightthickness=1)
-        izq = tk.Frame(self.banner, bg="#ffeeb5")
-        izq.pack(side="left", fill="x", expand=True, padx=12, pady=8)
-        self.banner_txt = tk.Label(izq, text="", bg="#ffeeb5", fg="#3d2c00", justify="left", anchor="w",
-                                   font=("Segoe UI" if sistema.ES_WINDOWS else "DejaVu Sans", 10 if sistema.ES_WINDOWS else 9))
-        self.banner_txt.pack(fill="x")
-        bot = tk.Frame(izq, bg="#ffeeb5")
-        self._partes_banner = (self.banner, izq, self.banner_txt, bot)
-        bot.pack(fill="x", pady=(6, 0))
-        ttk.Button(bot, text="Copiar lo que quepa", command=self._quepa).pack(side="left")
-        ttk.Button(bot, text="Pequeños primero", command=lambda: self.motor.ordenar("pequenos")).pack(side="left", padx=(6, 0))
-        ttk.Button(bot, text="Lo que falta, a otro disco…", command=self._otro_destino_faltante).pack(side="left", padx=(6, 0))
-        ttk.Button(bot, text="Ya liberé espacio", command=self._ya_libere).pack(side="left", padx=(6, 0))
+        # ============ parte de arriba: como la ventanita de copia de Windows
+        self.arriba = ttk.Frame(r, padding=(20, 16, 20, 10))
+        self.arriba.pack(side="top", fill="x")
 
-        # --- panel inferior de progreso (se empaqueta antes que la lista para que no se oculte)
-        self.panel = ttk.Frame(r, padding=(12, 8, 12, 12))
-        self.panel.pack(side="bottom", fill="x")
-        self._construir_panel(self.panel)
+        cab = ttk.Frame(self.arriba)
+        cab.pack(fill="x")
+        izq = ttk.Frame(cab)
+        izq.pack(side="left", fill="x", expand=True)
+        self.lbl_titulo = ttk.Label(izq, text="Listo para copiar", style="Titulo.TLabel")
+        self.lbl_titulo.pack(anchor="w")
+        self.lbl_porcentaje = ttk.Label(izq, text="Copia en el Explorador y pega con Ctrl+V, o arrastra archivos aquí.",
+                                        style="Porcentaje.TLabel")
+        self.lbl_porcentaje.pack(anchor="w", pady=(2, 0))
+        der = ttk.Frame(cab)
+        der.pack(side="right", anchor="n")
+        self._boton(der, "", "add", self.añadir_archivos, "Toolbutton", "Añadir archivos").pack(side="left")
+        self._boton(der, "", "folder_add", self.añadir_carpeta, "Toolbutton", "Añadir una carpeta").pack(side="left")
+        self._boton(der, "", "clipboard_paste", self.pegar, "Toolbutton", "Pegar lo copiado (Ctrl+V)").pack(side="left")
+        self._boton(der, "", "settings", lambda: Opciones(self), "Toolbutton", "Opciones").pack(side="left")
 
-        # --- pestañas
-        self.notebook = ttk.Notebook(r)
-        self.notebook.pack(fill="both", expand=True, padx=12)
-        cola = ttk.Frame(self.notebook, padding=(0, 6, 0, 0))
-        reg = ttk.Frame(self.notebook, padding=(0, 6, 0, 0))
-        self.notebook.add(cola, text="  Cola  ")
-        self.notebook.add(reg, text="  Registro  ")
+        # barra total + gráfica de velocidad
+        self.bar_total = ttk.Progressbar(self.arriba, maximum=1000, style="Total.Horizontal.TProgressbar")
+        self.bar_total.pack(fill="x", pady=(12, 0))
+        self.grafica = tk.Canvas(self.arriba, height=74, highlightthickness=1, borderwidth=0,
+                                 bg=c["grafica_fondo"], highlightbackground=c["borde"])
+        self.grafica.pack(fill="x", pady=(10, 0))
+        self.grafica.bind("<Configure>", lambda _e: self._pintar_grafica())
+        self._historial = []
+
+        datos = ttk.Frame(self.arriba)
+        datos.pack(fill="x", pady=(10, 0))
+        datos.columnconfigure(1, weight=1)
+        self.lbl_nombre = self._dato(datos, 0, "Nombre:")
+        self.lbl_desde = self._dato(datos, 1, "Desde:")
+        self.lbl_ruta = self._dato(datos, 2, "Hacia:")
+        self.lbl_tiempo = self._dato(datos, 3, "Tiempo restante:")
+        self.lbl_stats = self._dato(datos, 4, "Elementos restantes:")
+        self.bar_actual = ttk.Progressbar(self.arriba, maximum=1000, style="Actual.Horizontal.TProgressbar")
+        self.bar_actual.pack(fill="x", pady=(8, 0))
+
+        # botones
+        ctrl = ttk.Frame(self.arriba)
+        ctrl.pack(fill="x", pady=(14, 0))
+        self.btn_pausa = self._boton(ctrl, "Pausar", "pause", self.pausa, "Accent.TButton", color="#ffffff" if not self.oscuro else "#000000", width=11)
+        self.btn_pausa.pack(side="left")
+        self._boton(ctrl, "Saltar", "next", self.motor.saltar, pista="Saltar el archivo que se está copiando").pack(side="left", padx=(6, 0))
+        self._boton(ctrl, "Cancelar", "dismiss", self.cancelar, pista="Cancelar todo lo que falta").pack(side="left", padx=(6, 0))
+        self.var_forzar = tk.BooleanVar(value=bool(self.motor.opciones.get("forzar")))
+        forzar = ttk.Checkbutton(ctrl, text="Forzar copia", variable=self.var_forzar, style="Switch.TCheckbutton",
+                                 command=self._cambio_forzar)
+        forzar.pack(side="left", padx=(18, 0))
+        Pista(forzar, "Copia lo que quepa aunque no haya espacio para todo, reintenta archivos bloqueados "
+                      "y sigue aunque haya errores.")
+        self._boton(ctrl, "", "warning" if False else "flash", self._explicar_forzar, "Toolbutton",
+                    "¿Qué hace «Forzar copia»?", color=c["acento"]).pack(side="left")
+        self.btn_lista = self._boton(ctrl, "Más detalles", "chevron_down", lambda: self.compacta(not self._compacta),
+                                     "Toolbutton")
+        self.btn_lista.pack(side="right")
+        self._compacta = False
+
+        # ============ aviso de espacio (InfoBar)
+        self.banner = tk.Frame(r, bg=c["aviso_fondo"], highlightbackground=c["aviso_borde"], highlightthickness=1)
+        fila_b = tk.Frame(self.banner, bg=c["aviso_fondo"])
+        fila_b.pack(fill="x", padx=12, pady=(10, 4))
+        img = self.icono("warning", c["aviso_icono"], 18)
+        tk.Label(fila_b, image=img, bg=c["aviso_fondo"]).pack(side="left", anchor="n", padx=(0, 8)) if img else None
+        self.banner_txt = tk.Label(fila_b, text="", bg=c["aviso_fondo"], fg=c["aviso_texto"], justify="left",
+                                   anchor="w", font=(self.familia, 10))
+        self.banner_txt.pack(side="left", fill="x", expand=True)
+        bot = tk.Frame(self.banner, bg=c["aviso_fondo"])
+        bot.pack(fill="x", padx=(38, 12), pady=(2, 10))
+        self._boton(bot, "Copiar lo que quepa", "flash", self._quepa).pack(side="left")
+        self._boton(bot, "Pequeños primero", "arrow_sort", lambda: self.motor.ordenar("pequenos")).pack(side="left", padx=(6, 0))
+        self._boton(bot, "Lo que falta, a otro disco…", "folder_arrow_right", self._otro_destino_faltante).pack(side="left", padx=(6, 0))
+        self._boton(bot, "Ya liberé espacio", "arrow_clockwise", self._ya_libere).pack(side="left", padx=(6, 0))
+        self._partes_banner = (self.banner, fila_b, self.banner_txt, bot)
+
+        # ============ detalles: cola y registro (se ven al agrandar)
+        self.abajo = ttk.Frame(r, padding=(20, 4, 20, 14))
+        self.aviso_analisis = ttk.Label(self.abajo, text="", style="Suave.TLabel")
+        self.notebook = ttk.Notebook(self.abajo)
+        cola = ttk.Frame(self.notebook, padding=(0, 8, 0, 0))
+        reg = ttk.Frame(self.notebook, padding=(0, 8, 0, 0))
+        self.notebook.add(cola, text="Cola")
+        self.notebook.add(reg, text="Registro")
         self.pestaña_registro = reg
         self._construir_cola(cola)
         self._construir_registro(reg)
+        pie = ttk.Frame(self.abajo)
+        pie.pack(side="bottom", fill="x", pady=(10, 0))
+        self.aviso_analisis.pack(anchor="w")
+        self.notebook.pack(fill="both", expand=True)
+        ttk.Label(pie, text="Si el archivo ya existe:").pack(side="left", padx=(0, 6))
+        self.var_existe = tk.StringVar(value=texto_de(SI_EXISTE, self.motor.opciones["si_existe"]))
+        cb2 = ttk.Combobox(pie, textvariable=self.var_existe, values=[t for _, t in SI_EXISTE], state="readonly", width=26)
+        cb2.pack(side="left")
+        cb2.bind("<<ComboboxSelected>>", lambda _e: self._cambio_existe())
+        self.var_terminar = tk.StringVar(value=texto_de(AL_TERMINAR, self.config.get("al_terminar", "nada")))
+        cb = ttk.Combobox(pie, textvariable=self.var_terminar, values=[t for _, t in AL_TERMINAR], state="readonly", width=18)
+        cb.pack(side="right")
+        cb.bind("<<ComboboxSelected>>", lambda _e: self._cambio_terminar())
+        ttk.Label(pie, text="Al terminar:").pack(side="right", padx=(18, 6))
 
         r.bind("<Control-v>", lambda _e: self.pegar())
         r.bind("<Control-V>", lambda _e: self.pegar())
-        r.bind("<space>", lambda e: self.pausa() if not isinstance(e.widget, (ttk.Entry, tk.Entry)) else None)
+        r.bind("<Configure>", self._al_cambiar_tamano, add=True)
 
         if TkinterDnD is not None:
             try:
@@ -538,45 +735,55 @@ class App:
             except Exception:
                 pass
 
+    def _dato(self, padre, fila, texto):
+        ttk.Label(padre, text=texto, style="Dato.TLabel").grid(row=fila, column=0, sticky="w", padx=(0, 12), pady=1)
+        valor = ttk.Label(padre, text="—", style="Valor.TLabel")
+        valor.grid(row=fila, column=1, sticky="w", pady=1)
+        return valor
+
     def _construir_cola(self, f):
-        herramientas = ttk.Frame(f)
-        herramientas.pack(fill="x", pady=(0, 6))
-        for texto, accion in (("Al principio", "arriba"), ("↑ Subir", "subir"), ("↓ Bajar", "bajar"),
-                              ("Al final", "abajo")):
-            ttk.Button(herramientas, text=texto, command=lambda a=accion: self._reordenar(a)).pack(side="left", padx=(0, 4))
-        ordenar = ttk.Menubutton(herramientas, text="Ordenar")
+        c = self.c
+        herr = ttk.Frame(f)
+        herr.pack(fill="x", pady=(0, 6))
+        for texto, icono, accion, pista in (("", "arrow_upload", "arriba", "Copiar primero (al principio)"),
+                                            ("", "arrow_up", "subir", "Subir (Ctrl+↑)"),
+                                            ("", "arrow_down", "bajar", "Bajar (Ctrl+↓)"),
+                                            ("", "arrow_download", "abajo", "Dejar para el final")):
+            self._boton(herr, texto, icono, lambda a=accion: self._reordenar(a), "Toolbutton", pista).pack(side="left")
+        ordenar = ttk.Menubutton(herr, text=" Ordenar", style="Toolbutton",
+                                 image=self.icono("arrow_sort") or "", compound="left")
         menu = tk.Menu(ordenar, tearoff=False)
         for texto, clave in (("Por nombre", "nombre"), ("Por carpeta", "carpeta"), ("Por tipo de archivo", "tipo"),
                              ("Pequeños primero (caben más)", "pequenos"), ("Grandes primero", "grandes")):
-            menu.add_command(label=texto, command=lambda c=clave: self.motor.ordenar(c))
+            menu.add_command(label=texto, command=lambda k=clave: self.motor.ordenar(k))
         ordenar["menu"] = menu
-        ordenar.pack(side="left", padx=(8, 4))
-        ttk.Button(herramientas, text="Quitar", command=self._quitar).pack(side="left", padx=(8, 4))
-        ttk.Button(herramientas, text="Limpiar terminados", command=self.motor.quitar_terminados).pack(side="right")
-        ttk.Button(herramientas, text="Reintentar fallidos", command=lambda: self.motor.reintentar()).pack(side="right", padx=(0, 4))
-        ttk.Button(herramientas, text="Cambiar destino…", command=self._cambiar_destino).pack(side="right", padx=(0, 4))
+        ordenar.pack(side="left", padx=(6, 0))
+        self._boton(herr, "Quitar", "delete", self._quitar, "Toolbutton", "Quitar de la cola (Supr)").pack(side="left", padx=(6, 0))
+        self._boton(herr, "Limpiar terminados", "broom", self.motor.quitar_terminados, "Toolbutton").pack(side="right")
+        self._boton(herr, "Reintentar fallidos", "arrow_clockwise", lambda: self.motor.reintentar(), "Toolbutton").pack(side="right")
+        self._boton(herr, "Cambiar destino", "folder_arrow_right", self._cambiar_destino, "Toolbutton").pack(side="right")
 
         marco = ttk.Frame(f)
         marco.pack(fill="both", expand=True)
         columnas = ("nombre", "tamano", "estado", "desde", "hacia")
         t = ttk.Treeview(marco, columns=columnas, show="headings", selectmode="extended")
         for col, texto, ancho, est in (("nombre", "Archivo", 250, True), ("tamano", "Tamaño", 90, False),
-                                       ("estado", "Estado", 230, True), ("desde", "Desde", 220, True),
-                                       ("hacia", "Hacia", 220, True)):
+                                       ("estado", "Estado", 220, True), ("desde", "Desde", 210, True),
+                                       ("hacia", "Hacia", 210, True)):
             t.heading(col, text=texto, anchor="w")
             t.column(col, width=ancho, stretch=est, anchor="e" if col == "tamano" else "w")
-        for estado, color in COLORES.items():
+        for estado, color in c["estados"].items():
             t.tag_configure(estado, foreground=color)
-        t.tag_configure(COPIANDO, background="#e5f1fb")
+        t.tag_configure(COPIANDO, background=c["fila_copiando"])
         sb = ttk.Scrollbar(marco, orient="vertical", command=t.yview)
         t.configure(yscrollcommand=sb.set)
         t.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
         self.tabla = t
 
-        self.vacio = ttk.Label(t, text="Arrastra aquí archivos o carpetas, o usa «Añadir».\n"
-                                       "También puedes copiar en el Explorador (Ctrl+C) y pulsar Ctrl+V aquí.",
-                               style="Suave.TLabel", justify="center", background="white")
+        self.vacio = ttk.Label(t, text="Arrastra aquí archivos o carpetas, o usa los botones de arriba.\n"
+                                       "También puedes copiar en el Explorador (Ctrl+C) y pegar aquí con Ctrl+V.",
+                               style="Suave.TLabel", justify="center")
 
         t.bind("<Delete>", lambda _e: self._quitar())
         t.bind("<Control-Up>", lambda _e: (self._reordenar("subir"), "break")[1])
@@ -599,79 +806,33 @@ class App:
         self.menu_fila.add_command(label="Abrir carpeta de origen", command=lambda: self._abrir_destino(origen=True))
 
     def _construir_registro(self, f):
+        c = self.c
         b = ttk.Frame(f)
         b.pack(fill="x", pady=(0, 6))
-        ttk.Button(b, text="Guardar registro…", command=self._guardar_registro).pack(side="left")
-        ttk.Button(b, text="Abrir carpeta de registros",
-                   command=lambda: sistema.abrir_carpeta(self._carpeta_registros())).pack(side="left", padx=(6, 0))
+        self._boton(b, "Guardar registro…", "document_copy", self._guardar_registro, "Toolbutton").pack(side="left")
+        self._boton(b, "Abrir carpeta de registros", "folder_open",
+                    lambda: sistema.abrir_carpeta(self._carpeta_registros()), "Toolbutton").pack(side="left", padx=(6, 0))
         self.solo_errores = tk.BooleanVar(value=False)
-        ttk.Checkbutton(b, text="Ver solo errores y avisos", variable=self.solo_errores,
-                        command=self._repintar_registro).pack(side="left", padx=(12, 0))
+        ttk.Checkbutton(b, text="Ver solo errores y avisos", variable=self.solo_errores, style="Switch.TCheckbutton",
+                        command=self._repintar_registro).pack(side="left", padx=(16, 0))
         marco = ttk.Frame(f)
         marco.pack(fill="both", expand=True)
-        txt = tk.Text(marco, wrap="word", height=10, relief="flat", borderwidth=0,
-                      font=("Consolas" if sistema.ES_WINDOWS else "DejaVu Sans Mono", 9 if sistema.ES_WINDOWS else 8),
-                      padx=8, pady=6)
+        mono = "Cascadia Mono" if sistema.ES_WINDOWS else "DejaVu Sans Mono"
+        txt = tk.Text(marco, wrap="word", height=10, relief="flat", borderwidth=0, font=(mono, 9),
+                      padx=10, pady=8, bg=c["campo"], fg=c["texto"], insertbackground=c["texto"],
+                      highlightthickness=1, highlightbackground=c["borde"])
         sb = ttk.Scrollbar(marco, orient="vertical", command=txt.yview)
         txt.configure(yscrollcommand=sb.set, state="disabled")
         txt.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
-        txt.tag_configure("error", foreground=COLORES[ERROR])
-        txt.tag_configure("aviso", foreground=COLORES[SIN_ESPACIO])
-        txt.tag_configure("ok", foreground=COLORES[HECHO])
-        txt.tag_configure("fin", foreground=COLORES[HECHO], font=("Consolas" if sistema.ES_WINDOWS else "DejaVu Sans Mono", 9, "bold"))
-        txt.tag_configure("hora", foreground="#8a8a8a")
+        e = c["estados"]
+        txt.tag_configure("error", foreground=e[ERROR])
+        txt.tag_configure("aviso", foreground=e[SIN_ESPACIO])
+        txt.tag_configure("ok", foreground=e[HECHO])
+        txt.tag_configure("fin", foreground=e[HECHO], font=(mono, 9, "bold"))
+        txt.tag_configure("hora", foreground=c["suave"])
         self.texto_registro = txt
-
-    def _construir_panel(self, p):
-        ttk.Separator(p).pack(fill="x", pady=(0, 8))
-        self.lbl_actual = ttk.Label(p, text="Nada que copiar todavía.", style="Grande.TLabel")
-        self.lbl_actual.pack(anchor="w")
-        self.lbl_ruta = ttk.Label(p, text="", style="Suave.TLabel")
-        self.lbl_ruta.pack(anchor="w")
-        self.bar_actual = ttk.Progressbar(p, maximum=1000, style="Actual.Horizontal.TProgressbar")
-        self.bar_actual.pack(fill="x", pady=(4, 8))
-        fila = ttk.Frame(p)
-        fila.pack(fill="x")
-        ttk.Label(fila, text="Total", style="Cabecera.TLabel").pack(side="left")
-        self.lbl_porcentaje = ttk.Label(fila, text="", style="Cabecera.TLabel")
-        self.lbl_porcentaje.pack(side="right")
-        self.bar_total = ttk.Progressbar(p, maximum=1000, style="Total.Horizontal.TProgressbar")
-        self.bar_total.pack(fill="x", pady=(2, 4))
-        self.lbl_stats = ttk.Label(p, text="", style="Suave.TLabel")
-        self.lbl_stats.pack(anchor="w")
-
-        ctrl = ttk.Frame(p)
-        ctrl.pack(fill="x", pady=(10, 0))
-        self.btn_pausa = ttk.Button(ctrl, text="Pausar", width=12, command=self.pausa)
-        self.btn_pausa.pack(side="left")
-        ttk.Button(ctrl, text="Saltar este archivo", command=self.motor.saltar).pack(side="left", padx=(6, 0))
-        ttk.Button(ctrl, text="Cancelar todo", command=self.cancelar).pack(side="left", padx=(6, 0))
-        self.btn_lista = ttk.Button(ctrl, text="▴ Ocultar lista", command=lambda: self.compacta(not self._compacta))
-        self.btn_lista.pack(side="left", padx=(6, 0))
-        self._compacta = False
-
-        self.var_forzar = tk.BooleanVar(value=bool(self.motor.opciones.get("forzar")))
-        ttk.Checkbutton(ctrl, text="Forzar copia", variable=self.var_forzar, style="Forzar.TCheckbutton",
-                        command=self._cambio_forzar).pack(side="left", padx=(22, 0))
-        ayuda = ttk.Label(ctrl, text="(?)", foreground="#0067c0", cursor="hand2")
-        ayuda.pack(side="left", padx=(2, 0))
-        ayuda.bind("<Button-1>", lambda _e: self._explicar_forzar())
-
-        ctrl2 = ttk.Frame(p)
-        ctrl2.pack(fill="x", pady=(8, 0))
-        self.var_terminar = tk.StringVar(value=texto_de(AL_TERMINAR, self.config.get("al_terminar", "nada")))
-        cb = ttk.Combobox(ctrl2, textvariable=self.var_terminar, values=[t for _, t in AL_TERMINAR],
-                          state="readonly", width=18)
-        cb.pack(side="right")
-        cb.bind("<<ComboboxSelected>>", lambda _e: self._cambio_terminar())
-        ttk.Label(ctrl2, text="Al terminar:").pack(side="right", padx=(18, 4))
-        self.var_existe = tk.StringVar(value=texto_de(SI_EXISTE, self.motor.opciones["si_existe"]))
-        ttk.Label(ctrl2, text="Si el archivo ya existe:").pack(side="left", padx=(0, 4))
-        cb2 = ttk.Combobox(ctrl2, textvariable=self.var_existe, values=[t for _, t in SI_EXISTE],
-                           state="readonly", width=24)
-        cb2.pack(side="left")
-        cb2.bind("<<ComboboxSelected>>", lambda _e: self._cambio_existe())
+        self._colores_texto = (txt,)
 
     # ------------------------------------------------------------------ añadir
     def añadir_archivos(self):
@@ -707,6 +868,8 @@ class App:
             self.agregar(rutas, destino, mover)
 
     def agregar(self, rutas, destino, mover=False):
+        if self.motor.actual is None and not any(e.estado == PENDIENTE for e in self.motor.elementos):
+            self._historial = []
         self._analizando += 1
         self.aviso_analisis.config(text="Revisando archivos…")
 
@@ -752,40 +915,62 @@ class App:
         self.agregar(rutas, destino, cortar)
 
     def compacta(self, si):
+        """Ventana pequeña (como la de copiar de Windows) o grande con la cola."""
         if si == self._compacta:
             return
         self._compacta = si
-        if si:
-            if self.root.state() == "normal":
-                self.config["geometria"] = self.root.geometry()
-            self.barra_sup.pack_forget()
-            self.notebook.pack_forget()
-            self.root.minsize(560, 200)
-            self.btn_lista.config(text="▾ Ver lista")
-            self._ajustar_compacta()
-        else:
-            self.panel.pack_forget()
-            self.banner.pack_forget()
-            self.barra_sup.pack(fill="x")
-            self.panel.pack(side="bottom", fill="x")
-            self.notebook.pack(fill="both", expand=True, padx=12)
-            self.root.minsize(820, 520)
-            self.btn_lista.config(text="▴ Ocultar lista")
-            self.root.geometry(self.config.get("geometria", "1060x680"))
-            self._ultimo_espacio = 0
         self.config["compacta"] = si
+        if si:
+            try:
+                if self.root.state() == "zoomed":
+                    self.root.state("normal")
+            except tk.TclError:
+                pass
+            self.abajo.pack_forget()
+            self.root.minsize(560, 10)
+            self.btn_lista.configure(text=" Más detalles", image=self.icono("chevron_down") or "")
+            self.root.after(20, self._ajustar_compacta)
+        else:
+            self.abajo.pack(side="top", fill="both", expand=True)
+            self.root.minsize(820, 560)
+            self.btn_lista.configure(text=" Menos detalles", image=self.icono("chevron_up") or "")
+            try:
+                if self.root.state() != "zoomed":
+                    self.root.geometry(self.config.get("geometria_grande", "1060x760"))
+            except tk.TclError:
+                pass
+            self._ultimo_espacio = 0
 
     def _ajustar_compacta(self):
         if self._compacta:
             self.root.update_idletasks()
-            self.root.geometry("780x%d" % self.root.winfo_reqheight())
+            escala = max(1.0, self.root.winfo_fpixels("1i") / 96.0)
+            ancho = max(int(660 * escala), self.root.winfo_reqwidth())
+            self.root.geometry("%dx%d" % (ancho, self.root.winfo_reqheight()))
+
+    def _al_cambiar_tamano(self, ev):
+        if ev.widget is not self.root:
+            return
+        try:
+            estado = self.root.state()
+        except tk.TclError:
+            return
+        if estado == "zoomed" and self._compacta:
+            self.compacta(False)            # al maximizar se ve todo
+        elif estado == "normal" and not self._compacta:
+            self.config["geometria_grande"] = self.root.geometry()
 
     def _colorear_banner(self):
         # el tema puede repintar los colores después de crear la ventana: se vuelven a poner
+        c = self.c
+        self._configurar_estilos()
         for w in self._partes_banner:
-            w.configure(bg="#ffeeb5")
-        self.banner.configure(highlightbackground="#d9a400", highlightcolor="#d9a400")
-        self.banner_txt.configure(fg="#3d2c00")
+            w.configure(bg=c["aviso_fondo"])
+        self.banner.configure(highlightbackground=c["aviso_borde"], highlightcolor=c["aviso_borde"])
+        self.banner_txt.configure(fg=c["aviso_texto"])
+        self.grafica.configure(bg=c["grafica_fondo"], highlightbackground=c["borde"])
+        self.texto_registro.configure(bg=c["campo"], fg=c["texto"])
+        aplicar_barra(self.root)
 
     def _al_minimizar(self, ev):
         if ev.widget is self.root and self.bandeja.disponible and self.config.get("bandeja", True):
@@ -1185,43 +1370,77 @@ class App:
                 velocidad = (b1 - b0) / (t1 - t0)
 
         archivos_total = sum(c[k] for k in (HECHO, COPIANDO, PENDIENTE, SIN_ESPACIO))
+        restantes = c[COPIANDO] + c[PENDIENTE] + c[SIN_ESPACIO]
         pausado = self.motor.pausado
-        self.btn_pausa.config(text="Continuar" if pausado else "Pausar")
+        porcentaje = (hecho * 100 / total) if total else 0
+        clave_pausa = "play" if pausado else "pause"
+        if getattr(self, "_icono_pausa", None) != clave_pausa:
+            self._icono_pausa = clave_pausa
+            self.btn_pausa.configure(text=" Continuar" if pausado else " Pausar",
+                                     image=self.icono(clave_pausa, "#000000" if self.oscuro else "#ffffff") or "")
 
         if e is not None:
             verbo = "Moviendo" if e.mover else "Copiando"
-            self.lbl_actual.config(text="%s%s:  %s" % ("En pausa — " if pausado else "", verbo, os.path.basename(e.origen)))
-            self.lbl_ruta.config(text="%s   →   %s" % (os.path.dirname(e.origen), os.path.dirname(e.destino)))
+            de = os.path.basename(os.path.dirname(e.origen)) or os.path.dirname(e.origen)
+            a = os.path.basename(e.raiz.rstrip("\\/")) or e.raiz or os.path.dirname(e.destino)
+            titulo = "%s %d elemento%s de %s a %s" % (verbo, restantes, "" if restantes == 1 else "s", de, a)
+            self.lbl_titulo.config(text=("En pausa · " if pausado else "") + titulo)
+            self.lbl_porcentaje.config(text="%d %% completado" % porcentaje)
+            self.lbl_nombre.config(text=os.path.basename(e.origen))
+            self.lbl_desde.config(text=os.path.dirname(e.origen))
+            self.lbl_ruta.config(text=os.path.dirname(e.destino))
             self.bar_actual["value"] = (e.copiado * 1000 // e.tamano) if e.tamano else 0
         else:
-            if pausado and c[PENDIENTE]:
-                self.lbl_actual.config(text="En pausa. Pulsa «Continuar» para seguir.")
-            elif c[SIN_ESPACIO]:
-                self.lbl_actual.config(text="Esperando espacio para %d archivo(s)…" % c[SIN_ESPACIO])
-            elif archivos_total:
-                self.lbl_actual.config(text="Terminado.")
-            else:
-                self.lbl_actual.config(text="Nada que copiar todavía.")
-            self.lbl_ruta.config(text="")
+            self.lbl_nombre.config(text="—")
+            self.lbl_desde.config(text="—")
+            self.lbl_ruta.config(text="—")
             self.bar_actual["value"] = 0
+            if pausado and c[PENDIENTE]:
+                self.lbl_titulo.config(text="En pausa")
+                self.lbl_porcentaje.config(text="%d %% completado · pulsa «Continuar» para seguir" % porcentaje)
+            elif c[SIN_ESPACIO]:
+                self.lbl_titulo.config(text="Esperando espacio para %d archivo%s" % (c[SIN_ESPACIO], "" if c[SIN_ESPACIO] == 1 else "s"))
+                self.lbl_porcentaje.config(text="%d %% completado · libera espacio y seguirá solo" % porcentaje)
+            elif archivos_total:
+                self.lbl_titulo.config(text="Copia terminada")
+                extra = (" · %d con error" % c[ERROR]) if c[ERROR] else ""
+                self.lbl_porcentaje.config(text="%d archivo%s copiado%s%s" % (
+                    c[HECHO], "" if c[HECHO] == 1 else "s", "" if c[HECHO] == 1 else "s", extra))
+            else:
+                self.lbl_titulo.config(text="Listo para copiar")
+                self.lbl_porcentaje.config(text="Copia en el Explorador y pega con Ctrl+V, o arrastra archivos aquí.")
 
-        porcentaje = (hecho * 100 / total) if total else 0
-        self.bar_total["value"] = int(porcentaje * 10)
-        self.lbl_porcentaje.config(text=("%d %%" % porcentaje) if total else "")
-        partes = []
-        if total:
-            partes.append("%s de %s" % (formato_tamano(hecho), formato_tamano(total)))
-            partes.append("%d de %d archivos" % (c[HECHO], archivos_total))
         if e is not None and not pausado and velocidad > 0:
-            partes.append("%s/s" % formato_tamano(velocidad))
-            partes.append("quedan %s" % formato_tiempo((total - hecho) / velocidad))
-        if c[ERROR]:
-            partes.append("%d con error" % c[ERROR])
-        if c[OMITIDO]:
-            partes.append("%d omitido(s)" % c[OMITIDO])
-        if c[SIN_ESPACIO]:
-            partes.append("%d esperando espacio" % c[SIN_ESPACIO])
-        self.lbl_stats.config(text="   ·   ".join(partes))
+            self.lbl_tiempo.config(text="Unos %s" % formato_tiempo((total - hecho) / velocidad))
+        elif e is not None and not pausado:
+            self.lbl_tiempo.config(text="Calculando…")
+        else:
+            self.lbl_tiempo.config(text="—")
+
+        self.bar_total["value"] = int(porcentaje * 10)
+        if restantes or c[ERROR]:
+            partes = ["%d (%s)" % (restantes, formato_tamano(max(0, total - hecho)))]
+            if c[ERROR]:
+                partes.append("%d con error" % c[ERROR])
+            if c[OMITIDO]:
+                partes.append("%d omitido%s" % (c[OMITIDO], "" if c[OMITIDO] == 1 else "s"))
+            if c[SIN_ESPACIO]:
+                partes.append("%d esperando espacio" % c[SIN_ESPACIO])
+            self.lbl_stats.config(text="  ·  ".join(partes))
+        else:
+            self.lbl_stats.config(text="—")
+
+        # gráfica de velocidad, como en Windows 11
+        self._velocidad = velocidad if (e is not None and not pausado) else 0
+        self._porcentaje = porcentaje
+        if e is not None and not pausado and velocidad > 0:
+            p = porcentaje / 100
+            if not self._historial or p - self._historial[-1][0] > 0.002 or ahora - self._historial[-1][2] > 1:
+                self._historial.append((p, velocidad, ahora))
+                if len(self._historial) > 400:
+                    self._historial = self._historial[::2]
+        self._pintar_grafica()
+
         activo = e is not None or c[PENDIENTE]
         if activo:
             self.root.title("%d %% — %s%s" % (porcentaje, "En pausa — " if pausado else "", NOMBRE))
@@ -1237,6 +1456,35 @@ class App:
             else:
                 self.bandeja.actualizar(None, NOMBRE + " — listo para copiar")
 
+    def _pintar_grafica(self):
+        g = self.grafica
+        c = self.c
+        w, h = g.winfo_width(), g.winfo_height()
+        if w < 20:
+            return
+        g.delete("all")
+        p = getattr(self, "_porcentaje", 0) / 100
+        if p > 0:
+            g.create_rectangle(0, 0, w * p, h, fill=c["grafica_progreso"], width=0)
+        hist = self._historial
+        if hist:
+            maximo = max(v for _, v, _ in hist) * 1.25 or 1
+            puntos = [(0, h)]
+            for x, v, _ in hist:
+                puntos.append((x * w, h - (v / maximo) * (h - 18)))
+            puntos.append((hist[-1][0] * w, h))
+            plano = [n for pt in puntos for n in pt]
+            g.create_polygon(*plano, fill=c["grafica_area"], outline="")
+            g.create_line(*[n for pt in puntos[1:-1] for n in pt], fill=c["grafica_linea"], width=2) if len(puntos) > 3 else None
+            ultimo_y = puntos[-2][1]
+            g.create_line(0, ultimo_y, w, ultimo_y, fill=c["grafica_linea"], dash=(2, 3))
+        if getattr(self, "_velocidad", 0) > 0:
+            g.create_text(w - 10, 8, anchor="ne", text="Velocidad: %s/s" % formato_tamano(self._velocidad),
+                          fill=c["texto"], font=(self.familia, 9))
+        elif not hist:
+            g.create_text(w / 2, h / 2, text="Aquí verás la velocidad de la copia", fill=c["suave"],
+                          font=(self.familia, 9))
+
     def _pintar_banner(self):
         faltan = self.motor.faltantes()
         if not faltan:
@@ -1246,22 +1494,19 @@ class App:
             return
         lineas = []
         for u, necesita, libre in faltan:
-            lineas.append("Falta espacio en %s: lo que queda por copiar ocupa %s y hay %s libres (faltan %s)."
+            lineas.append("No cabe todo en %s: falta copiar %s y hay %s libres (faltan %s)."
                           % (u, formato_tamano(necesita), formato_tamano(libre),
                              formato_tamano(necesita + motor.MARGEN_LIBRE - libre)))
         c, _, _ = self.motor.contar()
         if c[SIN_ESPACIO]:
-            lineas.append("%d archivo(s) esperan espacio. Libera espacio y seguirán solos, o mándalos a otro disco."
-                          % c[SIN_ESPACIO])
+            lineas.append("%d archivo%s esperan espacio. Libera espacio y seguirán solos, o mándalos a otro disco."
+                          % (c[SIN_ESPACIO], "" if c[SIN_ESPACIO] == 1 else "s"))
         elif not self.motor.opciones.get("forzar"):
             lineas.append("Activa «Forzar copia» o pulsa «Copiar lo que quepa» para empezar igual con lo que entre.")
         self.banner_txt.config(text="\n".join(lineas))
         if not self.banner.winfo_ismapped():
-            if self._compacta:
-                self.banner.pack(fill="x", padx=12, pady=(8, 0), before=self.panel)
-                self.root.after(50, self._ajustar_compacta)
-            else:
-                self.banner.pack(fill="x", padx=12, pady=(0, 6), after=self.barra_sup)
+            self.banner.pack(side="top", fill="x", padx=20, pady=(0, 12), after=self.arriba)
+            self.root.after(50, self._ajustar_compacta)
 
     def _carpeta_registros(self):
         d = os.path.join(sistema.carpeta_datos(), "registros")
@@ -1349,7 +1594,7 @@ class App:
         self.aplicar_reemplazo()
         try:
             if self.root.state() == "normal" and not self._compacta:
-                self.config["geometria"] = self.root.geometry()
+                self.config["geometria_grande"] = self.root.geometry()
         except tk.TclError:
             pass
         guardar_config(self.config)

@@ -6,7 +6,8 @@ no quepa todo en el destino (copia lo que entra y sigue solo cuando hay espacio)
 
 - Toma el **Ctrl+V del Explorador** cuando se pegan archivos (se puede desactivar).
 - Vive en la **bandeja** junto al reloj con el progreso dibujado en el icono.
-- Ventana pequeña al pegar y vista completa con la lista.
+- Ventana pequeña como la de Windows 11 (con gráfica de velocidad); al maximizar muestra la cola.
+- Aspecto Windows 11: tema claro/oscuro automático, iconos Fluent (Microsoft, MIT), barra de título a juego.
 - Reanuda copias cortadas, verifica (opcional), limita velocidad, apaga el PC al terminar.
 
 ## Descargar
