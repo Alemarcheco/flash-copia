@@ -1,0 +1,47 @@
+FLASH COPIA — copiador de archivos para Windows 11
+===================================================
+
+CÓMO SE USA
+-----------
+1. Como siempre: en el Explorador selecciona archivos o carpetas, pulsa Ctrl+C
+   (o Ctrl+X para mover), entra en la carpeta de destino y pulsa Ctrl+V.
+   Flash Copia toma la copia en lugar de Windows y abre su ventanita.
+2. Clic derecho en una carpeta > «Mostrar más opciones» > «Pegar con Flash Copia».
+3. Clic derecho en archivos > «Mostrar más opciones» > «Enviar a» > «Flash Copia (copiar a…)».
+4. Arrastrando archivos a la ventana de Flash Copia, o con «Añadir archivos».
+
+Flash Copia se queda junto al reloj (bandeja). El icono muestra una barrita con
+el progreso. Doble clic para ver la ventana; clic derecho para pausar o salir.
+
+LA COLA
+-------
+- Todo lo que pegas se va sumando a la cola y se copia en orden.
+- Puedes cambiar el orden: botones Subir/Bajar/Al principio/Al final, arrastrando
+  las filas con el ratón, o «Ordenar» (por nombre, tipo, pequeños primero…).
+- «Pausar» detiene la copia en el acto; «Continuar» sigue donde iba.
+- «Saltar este archivo» pasa al siguiente.
+- «Ver lista / Ocultar lista» cambia entre la ventana pequeña y la completa.
+
+FORZAR COPIA
+------------
+Con la casilla «Forzar copia» marcada, Flash Copia no se para por nada:
+- Si en el destino no cabe todo, copia lo que quepa y deja el resto
+  «esperando espacio». Cuando borres algo y haya sitio, sigue solo.
+  También puedes mandar lo que falta a otro disco.
+- Reemplaza archivos de solo lectura, ocultos o de sistema.
+- Si un archivo está en uso o el disco falla, lo reintenta y, si no puede,
+  lo salta y lo apunta en el Registro.
+- Si se corta (apagón, se sacó la memoria), al volver continúa desde donde iba.
+
+Sin «Forzar copia», cuando algo no cabe te pregunta qué hacer.
+
+AVISOS
+------
+- Las memorias en FAT32 no aceptan archivos de más de 4 GB (es un límite del
+  formato, no del programa). Flash Copia te lo dice; formatea la memoria como exFAT.
+- Arrastrar archivos entre ventanas del Explorador y el «Pegar» del clic derecho
+  normal siguen usando el copiador de Windows. Usa Ctrl+V o «Pegar con Flash Copia».
+- Para que Ctrl+V use Flash Copia, el programa tiene que estar abierto (o en la
+  bandeja). El instalador lo pone a arrancar con Windows.
+- Se puede desactivar en el menú del icono: «Usar Flash Copia al pegar (Ctrl+V)».
+- El registro de cada día se guarda en %APPDATA%\Flash Copia\registros.

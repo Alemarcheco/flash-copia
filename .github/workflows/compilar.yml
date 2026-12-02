@@ -1,0 +1,83 @@
+name: Compilar Flash Copia para Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: python -m pip install --upgrade pip; python -m pip install -r requirements.txt
+
+      - name: Probar el motor de copia en Windows
+        run: python pruebas/prueba_motor.py
+
+      - name: Crear FlashCopia.exe
+        run: >
+          pyinstaller --noconfirm --clean --onedir --windowed
+          --name FlashCopia --icon app/icono.ico
+          --add-data "app/icono.ico;." --add-data "app/icono.png;."
+          --collect-all tkinterdnd2 --collect-all sv_ttk
+          --hidden-import pystray._win32 --hidden-import win32com.client --hidden-import pythoncom
+          --paths app app/flash_copia.py
+
+      - name: Abrir el programa y sacar una captura
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Force salida | Out-Null
+          $p = Start-Process dist/FlashCopia/FlashCopia.exe -PassThru
+          Start-Sleep 10
+          if ($p.HasExited) { throw "El programa se cerró solo (código $($p.ExitCode))" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("salida/captura-windows.png")
+          Stop-Process $p -Force
+
+      - name: Crear instalador
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          New-Item -ItemType Directory -Force salida | Out-Null
+          Copy-Item LEEME.txt dist/FlashCopia/LEEME.txt
+          & $iscc "/DMyVersion=1.0.${{ github.run_number }}" instalador/flash-copia.iss
+          Compress-Archive -Path dist/FlashCopia -DestinationPath salida/FlashCopia-portable.zip
+
+      - name: Guardar archivos
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlashCopia-Windows
+          path: |
+            salida/FlashCopia-Instalador.exe
+            salida/FlashCopia-portable.zip
+            salida/captura-windows.png
+
+      - name: Publicar versión
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Flash Copia 1.0.${{ github.run_number }}
+          body: |
+            Descarga **FlashCopia-Instalador.exe**, ábrelo y sigue los pasos.
+            Si Windows muestra "Windows protegió tu PC", pulsa "Más información" y luego "Ejecutar de todas formas".
+          files: |
+            salida/FlashCopia-Instalador.exe
+            salida/FlashCopia-portable.zip

@@ -1,0 +1,6 @@
+pystray==0.19.5
+pillow==11.0.0
+pywin32==308
+tkinterdnd2==0.4.2
+sv-ttk==2.6.0
+pyinstaller==6.11.1
